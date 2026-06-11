@@ -1,0 +1,174 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0, viewport-fit=cover" />
+  <meta name="theme-color" content="#111827" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <title>Settings - Secure Password Manager</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <style>
+    body {
+      overscroll-behavior-y: none;
+      -webkit-tap-highlight-color: transparent;
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    .transition { transition: all 0.3s ease; }
+    .toast-show { opacity: 1; transform: translateY(0) translateX(-50%); }
+    .toast-hide { opacity: 0; transform: translateY(1rem) translateX(-50%); }
+  </style>
+</head>
+<body class="bg-gray-900 text-gray-100 flex h-screen overflow-hidden pb-16 sm:pb-0">
+  <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-gray-700 text-white py-2 px-4 rounded-full shadow-lg opacity-0 transform -translate-y-4 transition"></div>
+
+  <!-- Sidebar -->
+  <aside class="w-64 bg-gray-800 flex flex-col justify-between hidden sm:flex shrink-0">
+    <div>
+      <div class="p-6">
+        <h1 class="text-2xl font-bold">Settings</h1>
+      </div>
+      <nav class="flex flex-col space-y-2 px-4" id="sidebar-nav">
+        <button class="nav-btn bg-gray-700 text-white w-full text-left px-4 py-2 rounded font-medium transition" data-target="db-config">
+          Database
+        </button>
+        <button class="nav-btn hover:bg-gray-700 text-gray-300 w-full text-left px-4 py-2 rounded font-medium transition" data-target="security-config">
+          Security
+        </button>
+        <button class="nav-btn hover:bg-gray-700 text-gray-300 w-full text-left px-4 py-2 rounded font-medium transition" data-target="danger-config">
+          Danger Zone
+        </button>
+      </nav>
+    </div>
+    <div class="p-4">
+      <a href="index.html" class="block w-full text-center px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded text-white font-medium transition">
+        &larr; Back to Vault
+      </a>
+    </div>
+  </aside>
+
+  <!-- Mobile Header (Visible only on small screens) -->
+  <div class="sm:hidden fixed top-0 w-full bg-gray-800 p-4 border-b border-gray-700 z-10 flex items-center justify-between">
+    <h1 class="text-xl font-bold">Settings</h1>
+    <a href="index.html" class="px-3 py-1 bg-gray-700 hover:bg-gray-600 rounded text-sm transition">Back</a>
+  </div>
+
+  <!-- Main Content -->
+  <main class="flex-1 overflow-y-auto p-4 sm:p-10 pt-20 sm:pt-10">
+    <div class="max-w-2xl mx-auto space-y-10">
+      
+      <!-- Database Settings Section -->
+      <section id="db-config" class="settings-section">
+        <h2 class="text-2xl font-bold mb-6 border-b border-gray-700 pb-2">Supabase Configuration</h2>
+        <div class="bg-gray-800 p-6 rounded-lg w-full shadow border border-gray-700">
+          <p class="text-sm text-gray-400 mb-6">Required to sync your vault across devices. Data is always encrypted locally before sending to the cloud.</p>
+          
+          <div class="space-y-4">
+            <div>
+              <label class="block text-sm text-gray-300 font-medium mb-1">Supabase Project URL</label>
+              <input id="dbUrl" type="text" placeholder="https://xxxxxxx.supabase.co"
+                class="w-full px-4 py-2 bg-gray-900 border border-gray-600 rounded focus:outline-none focus:border-indigo-500" />
+            </div>
+            <div>
+              <label class="block text-sm text-gray-300 font-medium mb-1">Anon / API Key</label>
+              <input id="dbApiKey" type="password" placeholder="eyJhb..."
+                class="w-full px-4 py-2 bg-gray-900 border border-gray-600 rounded focus:outline-none focus:border-indigo-500" />
+            </div>
+            <div>
+              <label class="block text-sm text-gray-300 font-medium mb-1">Table Name</label>
+              <input id="dbCollection" type="text" placeholder="vault"
+                class="w-full px-4 py-2 bg-gray-900 border border-gray-600 rounded focus:outline-none focus:border-indigo-500" />
+            </div>
+            <button id="saveDbBtn" class="w-full py-2.5 mt-2 bg-green-600 hover:bg-green-500 rounded text-white font-medium transition">
+              Save Supabase Config
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Security Section -->
+      <section id="security-config" class="settings-section">
+        <h2 class="text-2xl font-bold mb-6 border-b border-gray-700 pb-2">Security</h2>
+        <div class="bg-gray-800 p-6 rounded-lg w-full shadow border border-gray-700">
+          <h3 class="text-xl font-semibold mb-2">Change Master Password</h3>
+          <p class="text-sm text-gray-400 mb-6">Updating your master password will re-encrypt your entire vault.</p>
+          <div class="space-y-4">
+            <input id="currentPw" type="password" placeholder="Current Password"
+              class="w-full px-4 py-2 bg-gray-900 border border-gray-600 rounded focus:outline-none focus:border-indigo-500" />
+            <input id="newPw" type="password" placeholder="New Password"
+              class="w-full px-4 py-2 bg-gray-900 border border-gray-600 rounded focus:outline-none focus:border-indigo-500" />
+            <input id="confirmPw" type="password" placeholder="Confirm New Password"
+              class="w-full px-4 py-2 bg-gray-900 border border-gray-600 rounded focus:outline-none focus:border-indigo-500" />
+            <button id="changePwBtn" class="w-full py-2.5 mt-2 bg-blue-600 hover:bg-blue-500 rounded text-white font-medium transition">
+              Change Password
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Danger Zone Section -->
+      <section id="danger-config" class="settings-section">
+        <h2 class="text-2xl font-bold mb-6 border-b border-gray-700 pb-2 text-red-500">Danger Zone</h2>
+        <div class="bg-gray-800 p-6 rounded-lg w-full shadow border border-red-900/50 relative overflow-hidden">
+          <div class="absolute top-0 left-0 w-1 h-full bg-red-600"></div>
+          <h3 class="text-xl font-semibold mb-2">Wipe Data</h3>
+          <p class="text-gray-400 text-sm mb-6">This will permanently delete your vault and all credentials from the local device and the remote database.</p>
+          <button id="wipeBtn" class="w-full py-2.5 bg-red-600 hover:bg-red-500 rounded text-white font-medium transition">
+            Wipe All Data
+          </button>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <script src="app.js"></script>
+  <script>
+    // Simple inline script for sidebar tab navigation
+    document.addEventListener('DOMContentLoaded', () => {
+      const navBtns = document.querySelectorAll('.nav-btn');
+      navBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          // Highlight active tab
+          navBtns.forEach(b => {
+            b.classList.remove('bg-gray-700', 'text-white');
+            b.classList.add('text-gray-300');
+          });
+          btn.classList.add('bg-gray-700', 'text-white');
+          btn.classList.remove('text-gray-300');
+          
+          // Scroll smoothly to section
+          const targetId = btn.getAttribute('data-target');
+          const section = document.getElementById(targetId);
+          if (section) {
+            section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+        });
+      });
+      
+      // Update active nav item on scroll
+      const main = document.querySelector('main');
+      const sections = document.querySelectorAll('.settings-section');
+      main.addEventListener('scroll', () => {
+        let current = '';
+        sections.forEach(sec => {
+          const sectionTop = sec.offsetTop;
+          if (main.scrollTop >= sectionTop - 60) {
+            current = sec.getAttribute('id');
+          }
+        });
+        navBtns.forEach(btn => {
+          btn.classList.remove('bg-gray-700', 'text-white');
+          btn.classList.add('text-gray-300');
+          if (btn.getAttribute('data-target') === current) {
+            btn.classList.add('bg-gray-700', 'text-white');
+            btn.classList.remove('text-gray-300');
+          }
+        });
+      });
+    });
+  </script>
+</body>
+</html>

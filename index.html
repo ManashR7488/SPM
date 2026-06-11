@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0, viewport-fit=cover" />
+  <meta name="theme-color" content="#111827" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <title>Secure Password Manager</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <style>
+    /* Custom CSS if needed (transitions, etc.) */
+    body {
+      overscroll-behavior-y: none;
+      -webkit-tap-highlight-color: transparent;
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    .transition { transition: all 0.3s ease; }
+    .toast-show { opacity: 1; transform: translateY(0) translateX(-50%); }
+    .toast-hide { opacity: 0; transform: translateY(1rem) translateX(-50%); }
+    
+    /* Bottom Sheet Animation for mobile */
+    @media (max-width: 639px) {
+      .bottom-sheet { align-items: flex-end; }
+      .bottom-sheet > div { border-radius: 24px 24px 0 0; width: 100%; max-width: 100%; padding-bottom: calc(1.5rem + env(safe-area-inset-bottom)); animation: slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
+    }
+    @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+  </style>
+</head>
+<body class="bg-gray-900 text-gray-100 flex flex-col h-screen overflow-hidden pb-16 sm:pb-0">
+  <!-- Toast notification container -->
+  <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-gray-700 text-white py-2 px-4 rounded-full shadow-lg opacity-0 transform -translate-y-4 transition"></div>
+
+  <!-- Setup Required Modal -->
+  <div id="setupOverlay" class="fixed inset-0 bg-gray-900 bg-opacity-90 flex items-center justify-center hidden">
+    <div class="bg-gray-800 p-6 rounded-lg w-80 text-center">
+      <h2 class="text-2xl mb-4 font-semibold text-yellow-400">Setup Required</h2>
+      <p class="text-gray-300 mb-6 text-sm">Please configure your Supabase settings to continue.</p>
+      <a href="setting.html" class="block w-full py-2 bg-indigo-600 hover:bg-indigo-500 rounded text-white">
+        Go to Settings
+      </a>
+    </div>
+  </div>
+
+  <!-- Login Modal (shown when vault exists) -->
+  <div id="loginOverlay" class="fixed inset-0 bg-gray-900 bg-opacity-90 flex items-center justify-center hidden">
+    <div class="bg-gray-800 p-6 rounded-lg w-80">
+      <h2 class="text-2xl mb-4 font-semibold">Enter Master Password</h2>
+      <input id="loginPassword" type="password" placeholder="Master Password"
+        class="w-full px-3 py-2 mb-4 bg-gray-700 rounded focus:outline-none" />
+      <button id="loginSubmit" class="w-full py-2 bg-indigo-600 hover:bg-indigo-500 rounded text-white">
+        Unlock Vault
+      </button>
+    </div>
+  </div>
+
+  <!-- Create Master Password Modal (shown on first use) -->
+  <div id="createOverlay" class="fixed inset-0 bg-gray-900 bg-opacity-90 flex items-center justify-center hidden">
+    <div class="bg-gray-800 p-6 rounded-lg w-80">
+      <h2 class="text-2xl mb-4 font-semibold">Create Master Password</h2>
+      <input id="createPassword" type="password" placeholder="New Master Password"
+        class="w-full px-3 py-2 mb-2 bg-gray-700 rounded focus:outline-none" />
+      <input id="createConfirm" type="password" placeholder="Confirm Password"
+        class="w-full px-3 py-2 mb-4 bg-gray-700 rounded focus:outline-none" />
+      <button id="createSubmit" class="w-full py-2 bg-indigo-600 hover:bg-indigo-500 rounded text-white">
+        Create Vault
+      </button>
+    </div>
+  </div>
+
+  <!-- Reveal Password Modal (secondary auth) -->
+  <div id="revealOverlay" class="fixed inset-0 bg-gray-900 bg-opacity-90 flex bottom-sheet sm:items-center justify-center hidden z-50">
+    <div class="bg-gray-800 p-6 rounded-lg w-80">
+      <h2 class="text-xl mb-4 font-semibold">Verify Master Password</h2>
+      <input id="revealPassword" type="password" placeholder="Master Password"
+        class="w-full px-3 py-2 mb-4 bg-gray-700 rounded focus:outline-none" />
+      <button id="revealSubmit" class="w-full py-2 bg-indigo-600 hover:bg-indigo-500 rounded text-white">
+        Reveal Password
+      </button>
+    </div>
+  </div>
+
+  <!-- Credential Modal (Add/Edit) -->
+  <div id="credOverlay" class="fixed inset-0 bg-gray-900 bg-opacity-90 flex bottom-sheet sm:items-center justify-center hidden z-50">
+    <div class="bg-gray-800 p-6 rounded-lg w-80 max-w-full">
+      <h2 id="credModalTitle" class="text-2xl mb-4 font-semibold">Add New Credential</h2>
+      <form id="credForm" class="space-y-3">
+        <input id="credSite" type="text" placeholder="Website/App Name"
+          class="w-full px-3 py-2 bg-gray-700 rounded focus:outline-none" required />
+        <input id="credUser" type="text" placeholder="Username/ID"
+          class="w-full px-3 py-2 bg-gray-700 rounded focus:outline-none" required />
+        <div class="relative">
+          <input id="credPass" type="text" placeholder="Password"
+            class="w-full px-3 py-2 pr-32 bg-gray-700 rounded focus:outline-none" required />
+          <button type="button" id="genPassBtn"
+            class="absolute right-2 top-2 px-2 py-1 bg-indigo-600 hover:bg-indigo-500 rounded text-sm">
+            Generate
+          </button>
+        </div>
+        <input id="credCategory" type="text" placeholder="Category/Tags (e.g. Work, Social)"
+          class="w-full px-3 py-2 bg-gray-700 rounded focus:outline-none" />
+        <div class="flex justify-end space-x-2 pt-3">
+          <button type="button" id="credCancel"
+            class="px-4 py-2 bg-gray-600 hover:bg-gray-500 rounded">
+            Cancel
+          </button>
+          <button type="submit" class="px-4 py-2 bg-green-600 hover:bg-green-500 rounded text-white">
+            Save
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Settings Modal Removed and moved to setting.html -->
+
+  <!-- Main Header -->
+  <div class="flex items-center justify-between p-4 pt-[max(1rem,env(safe-area-inset-top))]">
+    <h1 class="text-3xl font-bold">My Vault</h1>
+    <div class="space-x-2 hidden sm:block">
+      <a href="setting.html" class="inline-block p-2 bg-gray-700 hover:bg-gray-600 rounded">⚙️</a>
+      <button id="addBtn" class="px-4 py-2 bg-green-600 hover:bg-green-500 rounded text-white">
+        + Add Credential
+      </button>
+    </div>
+  </div>
+
+  <!-- Search and Filter -->
+  <div class="flex flex-col sm:flex-row items-center gap-4 px-4 pb-2">
+    <input id="searchInput" type="text" placeholder="Search by Site or Username..."
+      class="flex-grow px-3 py-2 bg-gray-700 rounded focus:outline-none" />
+    <select id="categoryFilter" class="px-3 py-2 bg-gray-700 rounded focus:outline-none">
+      <option value="">All Categories</option>
+      <!-- Categories will be populated here -->
+    </select>
+  </div>
+
+  <!-- Credentials Grid -->
+  <div id="cardsContainer" class="flex-1 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 p-4 pb-20">
+    <!-- Cards are injected here -->
+  </div>
+
+  <!-- Mobile Bottom Navigation Bar -->
+  <nav class="fixed bottom-0 w-full bg-gray-800 border-t border-gray-700 pb-[env(safe-area-inset-bottom)] sm:hidden flex justify-around items-center h-16 z-40">
+    <a href="index.html" class="flex flex-col items-center justify-center w-full h-full text-indigo-400">
+      <span class="text-xl">🛡️</span>
+      <span class="text-xs mt-1 font-medium">Vault</span>
+    </a>
+    <button id="addBtnMobile" class="flex flex-col items-center justify-center w-full h-full text-gray-400 hover:text-gray-200">
+      <span class="text-xl">➕</span>
+      <span class="text-xs mt-1 font-medium">Add</span>
+    </button>
+    <a href="setting.html" class="flex flex-col items-center justify-center w-full h-full text-gray-400 hover:text-gray-200">
+      <span class="text-xl">⚙️</span>
+      <span class="text-xs mt-1 font-medium">Settings</span>
+    </a>
+  </nav>
+
+  <!-- JavaScript (Encryption, Storage, UI Logic) -->
+  <script src="app.js"></script>
+</body>
+</html>
